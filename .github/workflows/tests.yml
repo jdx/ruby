@@ -41,11 +41,38 @@ jobs:
     with:
       version: 3.4.1
 
+  # Whether a pull request changes how Ruby is built, which the 3.4.1 build
+  # alone does not cover: 3.2 needs a baseruby of the same version, built from
+  # source on both macOS and Linux.
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.diff.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git diff --quiet "$BASE_SHA" HEAD -- .github/workflows/build.yml libexec/package.rb recipes/series.yml; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
   # Ruby 3.2 and 3.3 carry their own bundled gem pins, which the 3.4.1 build
-  # above does not exercise, so check them on the autobump gem PR.
+  # above does not exercise, so check them on the autobump gem PR and on any
+  # pull request that changes the build.
   build-older:
-    needs: syntax
-    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'autobump/')
+    needs: [syntax, changes]
+    if: >-
+      github.event_name == 'pull_request' &&
+      (startsWith(github.head_ref, 'autobump/') || needs.changes.outputs.build == 'true')
     strategy:
       fail-fast: false
       matrix:
@@ -58,6 +85,7 @@ jobs:
     needs:
       - syntax
       - build
+      - changes
       - build-older
     runs-on: ubuntu-latest
     timeout-minutes: 1
