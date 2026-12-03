@@ -59,7 +59,7 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          if git diff --quiet "$BASE_SHA" HEAD -- .github/workflows/build.yml libexec/package.rb recipes/series.yml; then
+          if git diff --quiet "$BASE_SHA" HEAD -- .github/workflows/build.yml libexec/package.rb recipes/dependencies.yml recipes/series.yml recipes/targets.yml .ruby-version; then
             echo "build=false" >> "$GITHUB_OUTPUT"
           else
             echo "build=true" >> "$GITHUB_OUTPUT"
