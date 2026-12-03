@@ -21,10 +21,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: ruby/setup-ruby@v1
-        id: setup-ruby
+      # Runs bin/package. A Ruby series that needs a matching baseruby
+      # (recipes/series.yml) gets one built from source, as on Linux, so the
+      # pinned action never has to know a Ruby released after it.
+      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
         with:
-          ruby-version: ${{ inputs.version }}
+          ruby-version: .ruby-version
 
       - name: Install Rust
         run: |
@@ -33,7 +35,6 @@ jobs:
 
       - name: Build portable Ruby
         env:
-          JDX_RUBY_BASERUBY: ${{ steps.setup-ruby.outputs.ruby-prefix }}/bin/ruby
           JDX_RUBY_RUSTUP_HOME: ${{ github.workspace }}/.build/rustup-macos
         run: bin/package "${{ inputs.version }}" --target macos --yjit --output rubies
 
@@ -71,7 +72,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ruby/setup-ruby@v1
+      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
         with:
           ruby-version: .ruby-version
 
@@ -89,7 +90,12 @@ jobs:
           TARGET: ${{ matrix.target }}
           YJIT: ${{ matrix.yjit }}
           CONTAINER: ${{ steps.target.outputs.container }}
+          # An immutable revision release: release.yml deletes and recreates
+          # the plain version tag on a rebuild. Update the digests with it.
           BOOTSTRAP_VERSION: "3.4.7"
+          BOOTSTRAP_TAG: "3.4.7-6"
+          BOOTSTRAP_SHA256_X86_64: e5d4c8976e2bc4dc2b74aed9fdd1e7d821a234598bdafbb24833bc1283f5d0ff
+          BOOTSTRAP_SHA256_ARM64: a886956f1515c2ce5ebdf92bdc774253d0dda3bdcaf10903784ef871e269a500
         run: |
           set -euxo pipefail
           docker pull "$CONTAINER"
@@ -98,6 +104,9 @@ jobs:
             -e TARGET \
             -e YJIT \
             -e BOOTSTRAP_VERSION \
+            -e BOOTSTRAP_TAG \
+            -e BOOTSTRAP_SHA256_X86_64 \
+            -e BOOTSTRAP_SHA256_ARM64 \
             -v "$PWD:/work" \
             -w /work \
             "$CONTAINER" \
@@ -109,14 +118,15 @@ jobs:
               bootstrap_root=".build/bootstrap/${TARGET}-${bootstrap_version}"
               if [[ ! -x "${bootstrap_root}/bin/ruby" ]]; then
                 case "$TARGET" in
-                  x86_64_linux) bootstrap_platform="x86_64_linux" ;;
-                  arm64_linux) bootstrap_platform="arm64_linux" ;;
+                  x86_64_linux) bootstrap_platform="x86_64_linux"; bootstrap_sha256="$BOOTSTRAP_SHA256_X86_64" ;;
+                  arm64_linux) bootstrap_platform="arm64_linux"; bootstrap_sha256="$BOOTSTRAP_SHA256_ARM64" ;;
                   *) echo "unknown target: $TARGET" >&2; exit 1 ;;
                 esac
-                bootstrap_url="https://github.com/jdx/ruby/releases/download/${bootstrap_version}/ruby-${bootstrap_version}.${bootstrap_platform}.no_yjit.tar.gz"
+                bootstrap_url="https://github.com/jdx/ruby/releases/download/${BOOTSTRAP_TAG}/ruby-${bootstrap_version}.${bootstrap_platform}.no_yjit.tar.gz"
                 rm -rf "$bootstrap_root"
                 mkdir -p "$bootstrap_root"
                 curl -fL --retry 3 -o /tmp/bootstrap-ruby.tar.gz "$bootstrap_url"
+                echo "${bootstrap_sha256}  /tmp/bootstrap-ruby.tar.gz" | sha256sum -c -
                 tar -xzf /tmp/bootstrap-ruby.tar.gz -C "$bootstrap_root" --strip-components 1
               fi
 
