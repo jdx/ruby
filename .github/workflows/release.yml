@@ -278,7 +278,8 @@ jobs:
 
   comment-release-fixes:
     needs: [create-release, publish-release]
-    if: ${{ needs.publish-release.result == 'success' }}
+    # The shared script only accepts stable releases, so skip preview and rc builds.
+    if: ${{ needs.publish-release.result == 'success' && !contains(inputs.version, 'preview') && !contains(inputs.version, 'rc') }}
     permissions:
       contents: read
       pull-requests: read
