@@ -90,8 +90,8 @@ jobs:
           # Convert version format: 3.4.1 -> v3_4_1 (but Ruby 4.x uses v4.0.0 format)
           ruby_tag="v${VERSION//./_}"
           # Fetch release info from ruby/ruby repo (try underscore format first, then dot format)
-          release_info=$(gh release view "$ruby_tag" --repo ruby/ruby --json publishedAt,body 2>/dev/null || \
-                         gh release view "v${VERSION}" --repo ruby/ruby --json publishedAt,body 2>/dev/null || echo "{}")
+          release_info=$(gh release view "$ruby_tag" --repo ruby/ruby --json publishedAt,body,url 2>/dev/null || \
+                         gh release view "v${VERSION}" --repo ruby/ruby --json publishedAt,body,url 2>/dev/null || echo "{}")
 
           release_date=$(echo "$release_info" | jq -r '.publishedAt // empty')
           if [[ -n "$release_date" ]]; then
@@ -108,6 +108,16 @@ jobs:
           changelog=$(echo "$release_info" | jq -r '.body // empty')
           if [[ -n "$changelog" ]]; then
             echo "$changelog" > /tmp/ruby_changelog.md
+            # GitHub rejects release bodies over 125000 characters. Leave room for the
+            # lines added around the changelog, and cut at a line boundary.
+            max_bytes=120000
+            if (( $(wc -c < /tmp/ruby_changelog.md) > max_bytes )); then
+              head -c "$max_bytes" /tmp/ruby_changelog.md | sed '$d' > /tmp/ruby_changelog.cut
+              url=$(echo "$release_info" | jq -r '.url')
+              printf '\n_Changelog truncated. [Read the full release notes](%s)._\n' "$url" >> /tmp/ruby_changelog.cut
+              mv /tmp/ruby_changelog.cut /tmp/ruby_changelog.md
+              echo "Truncated the changelog to fit GitHub's release body limit"
+            fi
             echo "has_changelog=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_changelog=false" >> "$GITHUB_OUTPUT"
