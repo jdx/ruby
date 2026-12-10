@@ -23,6 +23,7 @@ concurrency:
 
 permissions:
   contents: write
+  actions: read  # To skip versions whose Release run is still queued or running
 
 jobs:
   check-and-release:
@@ -45,11 +46,17 @@ jobs:
             echo "Replacing all releases"
           else
             # Must cover every release: a capped listing drops the oldest ones and they get rebuilt.
-            # A failed Release run leaves an empty draft behind. Counting it as released would stop
-            # this job from ever retrying that version, so only a published release or a draft
-            # under 3 hours old (a Release run still in progress) counts.
-            existing_releases=$(gh release list --limit 10000 --json tagName,isDraft,createdAt \
-              --jq '(now - 10800) as $cutoff | .[] | select((.isDraft | not) or ((.createdAt | fromdateiso8601) > $cutoff)) | .tagName')
+            # A failed Release run leaves an empty draft behind, so a draft does not count as
+            # released, or this job would never retry that version. A version with a Release run
+            # still queued or running is skipped instead, so its draft isn't deleted mid-upload.
+            existing_releases=$(gh release list --limit 10000 --json tagName,isDraft --jq '.[] | select(.isDraft | not) | .tagName')
+            active_releases=""
+            for status in queued in_progress waiting pending requested; do
+              runs=$(gh api "repos/${{ github.repository }}/actions/workflows/release.yml/runs?status=${status}&per_page=100" \
+                --jq '.workflow_runs[].display_title | select(startswith("Release ")) | ltrimstr("Release ")')
+              active_releases="$active_releases"$'\n'"$runs"
+            done
+            existing_releases="$existing_releases"$'\n'"$active_releases"
             versions_to_release=""
             for version in $recipe_versions; do
               if ! echo "$existing_releases" | grep -q "^${version}$"; then
