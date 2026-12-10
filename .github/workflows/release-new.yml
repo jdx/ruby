@@ -45,17 +45,19 @@ jobs:
             versions_to_release="$recipe_versions"
             echo "Replacing all releases"
           else
-            # Must cover every release: a capped listing drops the oldest ones and they get rebuilt.
             # A failed Release run leaves an empty draft behind, so a draft does not count as
             # released, or this job would never retry that version. A version with a Release run
             # still queued or running is skipped instead, so its draft isn't deleted mid-upload.
-            existing_releases=$(gh release list --limit 10000 --json tagName,isDraft --jq '.[] | select(.isDraft | not) | .tagName')
             active_releases=""
             for status in queued in_progress waiting pending requested; do
               runs=$(gh api "repos/${{ github.repository }}/actions/workflows/release.yml/runs?status=${status}&per_page=100" \
                 --jq '.workflow_runs[].display_title | select(startswith("Release ")) | ltrimstr("Release ")')
               active_releases="$active_releases"$'\n'"$runs"
             done
+            # Listed after the active runs, so a run that publishes between the two checks
+            # still shows up in one of them.
+            # Must cover every release: a capped listing drops the oldest ones and they get rebuilt.
+            existing_releases=$(gh release list --limit 10000 --json tagName,isDraft --jq '.[] | select(.isDraft | not) | .tagName')
             existing_releases="$existing_releases"$'\n'"$active_releases"
             versions_to_release=""
             for version in $recipe_versions; do
