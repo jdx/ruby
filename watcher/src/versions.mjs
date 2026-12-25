@@ -2,8 +2,8 @@
 //
 // Mirrors the version selection in .github/workflows/autobump.yml so the
 // watcher only dispatches autobump when that run would actually add a recipe:
-// the newest stable release of every series from 3.2 on, and prereleases of
-// series that have no stable release yet.
+// the newest stable version of every series from 3.2 on, and prereleases of
+// series that have no stable recipe yet.
 
 const PRERELEASE = /(preview|rc)/i;
 
@@ -35,10 +35,6 @@ function prereleaseVersion(tag) {
     .replace(/\.(rc)/i, "-$1");
 }
 
-function escape(s) {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 // The URL autobump downloads for a version.
 export function tarballUrl(version) {
   const series = version.match(/^\d+\.\d+/)[0];
@@ -48,6 +44,11 @@ export function tarballUrl(version) {
 // Returns [{ version, tag }] for every tag autobump would add a recipe for.
 export function missingVersions(tags, recipeVersions) {
   const recipes = new Set(recipeVersions);
+  // A prerelease is superseded once its series has a stable recipe, not just a
+  // stable tag, which can come hours before the tarball.
+  const stableSeries = new Set(
+    recipeVersions.filter((v) => /^\d+\.\d+\.\d+$/.test(v)).map((v) => v.match(/^\d+\.\d+/)[0]),
+  );
   const missing = [];
 
   const stable = [];
@@ -75,10 +76,7 @@ export function missingVersions(tags, recipeVersions) {
     const version = prereleaseVersion(tag);
     const minor = version.match(/^\d+\.\d+/)?.[0];
     if (!minor || !supportedSeries(minor)) continue;
-    const stableTag = new RegExp(
-      `^v(${escape(minor.replace(".", "_"))}_\\d+|${escape(minor)}\\.\\d+)$`,
-    );
-    if (tags.some((t) => stableTag.test(t))) continue;
+    if (stableSeries.has(minor)) continue;
     if (!recipes.has(version)) missing.push({ version, tag });
   }
 

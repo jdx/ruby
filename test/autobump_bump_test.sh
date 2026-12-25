@@ -48,7 +48,11 @@ cat > "$work/stubs/gh" <<'STUB'
 echo "unexpected gh $*" >&2
 exit 1
 STUB
-printf '#!/usr/bin/env bash\n' | tee "$work/repo/bin/update-ruby-recipe" > "$work/repo/bin/validate-recipes"
+cat > "$work/repo/bin/update-ruby-recipe" <<'STUB'
+#!/usr/bin/env bash
+printf '  %s:\n    series: x\n' "$1" >> recipes/rubies.yml
+STUB
+printf '#!/usr/bin/env bash\n' > "$work/repo/bin/validate-recipes"
 chmod +x "$work"/stubs/* "$work"/repo/bin/*
 
 failures=0
@@ -104,6 +108,12 @@ run_bump "new prerelease" "4.2.0-preview1" \
   "$old $both v4.2.0-preview1" "$current" "4.2.0-preview1"
 run_bump "tag without a tarball doesn't hold back another version" "3.4.13" \
   "$old $both v3_4_13 v4.1.0" "$current" "3.4.13"
+run_bump "prerelease of a series whose stable version is only tagged" "4.2.0-rc1" \
+  "$old $both v4.2.0-rc1 v4.2.0" "$current" "4.2.0-rc1"
+run_bump "prerelease superseded by a stable version from the same run" "4.2.0" \
+  "$old $both v4.2.0-rc1 v4.2.0" "$current" "4.2.0-rc1 4.2.0"
+run_bump "odd tag in a series of its own" "3.4.13" \
+  "$old $both v4.3.0-test v4_4 v3_4_13" "$current" "3.4.13"
 
 if [ "$failures" -ne 0 ]; then
   echo "$failures check(s) failed"

@@ -44,6 +44,10 @@ test("recorded prerelease", () => {
 test("prerelease in a series that has a stable release", () => {
   assert.deepEqual(missing([...both, "v3_4_0_rc1", "v3_4_0_preview1", "v4.0.0-preview3"], current), []);
 });
+test("prerelease of a series whose stable version is only tagged", () => {
+  assert.deepEqual(missing([...both, "v4.2.0-rc1", "v4.2.0"], current), ["4.2.0", "4.2.0-rc1"]);
+  assert.deepEqual(missing([...both, "v4.2.0-rc1", "v4.2.0"], [...current, "4.2.0"]), []);
+});
 test("patch versions compare numerically", () => {
   assert.deepEqual(missing(["v4.0.9", "v4.0.10"], ["4.0.9"]), ["4.0.10"]);
 });
