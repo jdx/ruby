@@ -76,6 +76,7 @@ FIXTURE_BODY="" run_info "release without notes" 4.2.0-rc1 v4_2_0_rc1 "$(link v4
 FIXTURE_TAG=v4.1.0 run_info "tag only, 4.x" 4.1.0 "" "$(link v4.1.0)"
 FIXTURE_TAG=v3_4_13 run_info "tag only, 3.x" 3.4.13 "" "$(link v3_4_13)"
 FIXTURE_TAG=v4_2_0_rc1 run_info "tag only, 4.x with an underscore tag" 4.2.0-rc1 "" "$(link v4_2_0_rc1)"
+FIXTURE_TAG=v4_2_0 run_info "tag only, stable 4.x with an underscore tag" 4.2.0 "" "$(link v4_2_0)"
 FIXTURE_TAG=v3_5_0-preview1 run_info "tag only, 3.x with a mixed tag" 3.5.0-preview1 "" "$(link v3_5_0-preview1)"
 FIXTURE_TAG=v3.4.13 run_info "tag only, 3.x with a dotted tag" 3.4.13 "" "$(link v3.4.13)"
 run_info "tag lookup fails, 4.x" 4.1.0 "" "$(link v4.1.0)"

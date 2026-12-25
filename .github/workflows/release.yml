@@ -132,10 +132,10 @@ jobs:
             url=$(echo "$release_info" | jq -r '.url // empty')
             if [[ -z "$url" ]]; then
               # A failed lookup keeps the usual spelling: a link isn't worth failing for.
-              refs=$(git ls-remote --tags https://github.com/ruby/ruby.git "${tags[@]/#/refs/tags/}" || true)
+              found=$(git ls-remote --tags https://github.com/ruby/ruby.git "${tags[@]/#/refs/tags/}" | sed 's|.*refs/tags/||' || true)
               url="https://github.com/ruby/ruby/releases/tag/${tags[0]}"
               for tag in "${tags[@]}"; do
-                if grep -q "refs/tags/$tag$" <<< "$refs"; then
+                if grep -qxF -- "$tag" <<< "$found"; then
                   url="https://github.com/ruby/ruby/releases/tag/$tag"
                   break
                 fi
