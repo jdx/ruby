@@ -5,21 +5,20 @@
 // cron fires only every few hours. Autobump stays the one place that writes
 // recipes; this worker only decides when to start it.
 
-import { missingVersions, recipeVersions } from "./versions.mjs";
+import { missingVersions, recipeVersions, tarballUrl } from "./versions.mjs";
 
 const UPSTREAM = "ruby/ruby";
 const WORKFLOW = "autobump.yml";
 
 // How long to wait after the last autobump run before dispatching again, by
-// how long ago the missing release was published. A fresh release is retried
-// often, since its tarball can reach cache.ruby-lang.org a little after the
-// GitHub release; an older one backs off so a release autobump can't add
-// doesn't start a run every few minutes forever. Past a day, the hourly cron
-// and its failure email take over.
+// how long ago the missing version's tarball was uploaded. A fresh one is
+// retried often; an older one backs off so a version autobump can't add doesn't
+// start a run every few minutes forever. Past a day, the hourly cron and its
+// failure email take over.
 export function cooldownMinutes(ageMinutes) {
   if (ageMinutes < 120) return 3;
   if (ageMinutes < 24 * 60) return 30;
-  return null;
+  return null; // also when the upload time is unknown (NaN), so retries always end
 }
 
 async function github(env, path, init = {}) {
@@ -40,24 +39,52 @@ async function github(env, path, init = {}) {
   return res;
 }
 
+// When the version's source tarball was uploaded, NaN if the server doesn't say,
+// or null if it isn't there yet.
+// Upstream pushes the tag first and the tarball up to a few hours later.
+async function tarballUploaded(version) {
+  const url = tarballUrl(version);
+  // The timeout keeps one stuck lookup from holding back a version that is ready.
+  const res = await fetch(url, {
+    method: "HEAD",
+    cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`HEAD ${url}: ${res.status}`);
+  return Date.parse(res.headers.get("last-modified") ?? "");
+}
+
 export async function check(env, now = Date.now()) {
   const repo = env.REPO;
-  const [releases, recipes] = await Promise.all([
-    github(env, `/repos/${UPSTREAM}/releases?per_page=100`).then((r) => r.json()),
+  // Tags, not GitHub releases: upstream can publish the release hours after the
+  // tarball (4.1.0), and autobump doesn't need it. This endpoint isn't paginated.
+  const [refs, recipes] = await Promise.all([
+    github(env, `/repos/${UPSTREAM}/git/matching-refs/tags/v`).then((r) => r.json()),
     github(env, `/repos/${repo}/contents/recipes/rubies.yml?ref=main`, {
       headers: { accept: "application/vnd.github.raw+json" },
     }).then((r) => r.text()),
   ]);
 
-  const tags = releases.filter((r) => !r.draft).map((r) => r.tag_name);
-  const missing = missingVersions(tags, recipeVersions(recipes));
+  const tags = refs.map((r) => r.ref.replace(/^refs\/tags\//, ""));
+  const missing = missingVersions(tags, recipeVersions(recipes)).map((m) => m.version);
   if (missing.length === 0) return { action: "none" };
 
-  const published = new Map(releases.map((r) => [r.tag_name, Date.parse(r.published_at)]));
-  const cooldowns = missing
-    .map((m) => cooldownMinutes((now - published.get(m.tag)) / 60000))
+  // A failed lookup must not hold back a version that is ready.
+  const lookups = await Promise.allSettled(missing.map(tarballUploaded));
+  const errors = lookups.filter((l) => l.status === "rejected").map((l) => l.reason);
+  const ready = missing
+    .map((version, i) => ({ version, uploaded: lookups[i].value ?? null }))
+    .filter((r) => r.uploaded !== null);
+  if (ready.length === 0) {
+    if (errors.length > 0) throw errors[0];
+    return { action: "no-tarball", versions: missing };
+  }
+  for (const error of errors) console.error(error);
+  const versions = ready.map((r) => r.version);
+  const cooldowns = ready
+    .map(({ uploaded }) => cooldownMinutes((now - uploaded) / 60000))
     .filter((c) => c !== null);
-  const versions = missing.map((m) => m.version);
   if (cooldowns.length === 0) return { action: "stale", versions };
   const cooldown = Math.min(...cooldowns);
 

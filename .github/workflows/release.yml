@@ -87,11 +87,19 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          # Convert version format: 3.4.1 -> v3_4_1 (but Ruby 4.x uses v4.0.0 format)
-          ruby_tag="v${VERSION//./_}"
-          # Fetch release info from ruby/ruby repo (try underscore format first, then dot format)
-          release_info=$(gh release view "$ruby_tag" --repo ruby/ruby --json publishedAt,body,url 2>/dev/null || \
-                         gh release view "v${VERSION}" --repo ruby/ruby --json publishedAt,body,url 2>/dev/null || echo "{}")
+          # Every tag spelling autobump accepts for a version, the usual one first:
+          # v3_4_1 and v3_5_0_preview1, but v4.0.0 and v4.1.0-preview1 since Ruby 4.
+          tags=("v${VERSION//[.-]/_}" "v${VERSION//./_}" "v${VERSION}")
+          if (( ${VERSION%%.*} >= 4 )); then
+            tags=("v${VERSION}" "${tags[@]}")
+          fi
+          release_info="{}"
+          for tag in "${tags[@]}"; do
+            if info=$(gh release view "$tag" --repo ruby/ruby --json publishedAt,body,url 2>/dev/null); then
+              release_info="$info"
+              break
+            fi
+          done
 
           release_date=$(echo "$release_info" | jq -r '.publishedAt // empty')
           if [[ -n "$release_date" ]]; then
@@ -101,7 +109,7 @@ jobs:
             echo "Found Ruby $VERSION release date: $formatted_date"
           else
             echo "date=" >> "$GITHUB_OUTPUT"
-            echo "Could not find Ruby release date for $ruby_tag"
+            echo "Could not find Ruby release date for $VERSION"
           fi
 
           # Save changelog body to file (handles multiline content)
@@ -118,16 +126,28 @@ jobs:
               mv /tmp/ruby_changelog.cut /tmp/ruby_changelog.md
               echo "Truncated the changelog to fit GitHub's release body limit"
             fi
-            echo "has_changelog=true" >> "$GITHUB_OUTPUT"
           else
-            echo "has_changelog=false" >> "$GITHUB_OUTPUT"
+            # Upstream can publish its GitHub release hours after the tarball. The
+            # tag's page exists either way, and becomes the release once published.
+            url=$(echo "$release_info" | jq -r '.url // empty')
+            if [[ -z "$url" ]]; then
+              # A failed lookup keeps the usual spelling: a link isn't worth failing for.
+              found=$(git ls-remote --tags https://github.com/ruby/ruby.git "${tags[@]/#/refs/tags/}" | sed 's|.*refs/tags/||' || true)
+              url="https://github.com/ruby/ruby/releases/tag/${tags[0]}"
+              for tag in "${tags[@]}"; do
+                if grep -qxF -- "$tag" <<< "$found"; then
+                  url="https://github.com/ruby/ruby/releases/tag/$tag"
+                  break
+                fi
+              done
+            fi
+            echo "See [Ruby's release notes]($url)." > /tmp/ruby_changelog.md
           fi
 
       - name: Create releases
         env:
           GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
           RUBY_RELEASE_DATE: ${{ steps.ruby-release.outputs.date }}
-          HAS_CHANGELOG: ${{ steps.ruby-release.outputs.has_changelog }}
           REVISION_TAG: ${{ steps.revision.outputs.tag }}
         run: |
           if [[ "${{ inputs.latest }}" == "true" ]]; then
@@ -151,12 +171,10 @@ jobs:
             echo "**Released by Ruby:** ${RUBY_RELEASE_DATE}" >> /tmp/release_notes.md
           fi
 
-          if [[ "$HAS_CHANGELOG" == "true" ]]; then
-            echo "" >> /tmp/release_notes.md
-            echo "---" >> /tmp/release_notes.md
-            echo "" >> /tmp/release_notes.md
-            cat /tmp/ruby_changelog.md >> /tmp/release_notes.md
-          fi
+          echo "" >> /tmp/release_notes.md
+          echo "---" >> /tmp/release_notes.md
+          echo "" >> /tmp/release_notes.md
+          cat /tmp/ruby_changelog.md >> /tmp/release_notes.md
 
           TARGET="$(git rev-parse --verify HEAD)"
 

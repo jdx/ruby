@@ -25,6 +25,10 @@ jobs:
         run: bin/validate-recipes
       - name: Test the autobump check
         run: test/autobump_check_test.sh
+      - name: Test the autobump version steps
+        run: test/autobump_bump_test.sh
+      - name: Test the release notes lookup
+        run: test/release_info_test.sh
       - name: Test the release watcher
         run: node --test watcher/test/*.test.mjs
       - name: Check Ruby syntax

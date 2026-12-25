@@ -83,6 +83,10 @@ run_check "recorded prerelease" false \
   "$both v4_2_0_preview1 v4.3.0-preview2" "3.2.11 3.3.13 3.4.12 4.0.9 4.2.0-preview1 4.3.0-preview2"
 run_check "prerelease in a series that has a stable release" false \
   "$both v3_4_0_rc1 v3_4_0_preview1 v4.0.0-preview3" "3.2.11 3.3.13 3.4.12 4.0.9"
+run_check "prerelease of a series whose stable version is only tagged" true \
+  "$both v4.2.0-rc1 v4.2.0" "3.2.11 3.3.13 3.4.12 4.0.9"
+run_check "odd prerelease tags" false \
+  "$both v4.2.0-preview v4.2.0-rc1-test" "3.2.11 3.3.13 3.4.12 4.0.9"
 
 if [ "$failures" -ne 0 ]; then
   echo "$failures check(s) failed"

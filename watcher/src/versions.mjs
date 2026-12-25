@@ -1,9 +1,10 @@
-// Decides which upstream Ruby releases the autobump workflow would add.
+// Decides which upstream Ruby tags the autobump workflow would add.
 //
 // Mirrors the version selection in .github/workflows/autobump.yml so the
 // watcher only dispatches autobump when that run would actually add a recipe:
-// the newest stable release of every series from 3.2 on, and prereleases of
-// series that have no stable release yet.
+// the newest stable version of every series from 3.2 on, and prereleases of
+// series that have no stable recipe yet. It also returns the older stable
+// versions autobump falls back to while the newest has no tarball.
 
 const PRERELEASE = /(preview|rc)/i;
 
@@ -35,13 +36,20 @@ function prereleaseVersion(tag) {
     .replace(/\.(rc)/i, "-$1");
 }
 
-function escape(s) {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// The URL autobump downloads for a version.
+export function tarballUrl(version) {
+  const series = version.match(/^\d+\.\d+/)[0];
+  return `https://cache.ruby-lang.org/pub/ruby/${series}/ruby-${version}.tar.gz`;
 }
 
-// Returns [{ version, tag }] for every release autobump would add a recipe for.
+// Returns [{ version, tag }] for every tag autobump would try.
 export function missingVersions(tags, recipeVersions) {
   const recipes = new Set(recipeVersions);
+  // A prerelease is superseded once its series has a stable recipe, not just a
+  // stable tag, which can come hours before the tarball.
+  const stableSeries = new Set(
+    recipeVersions.filter((v) => /^\d+\.\d+\.\d+$/.test(v)).map((v) => v.match(/^\d+\.\d+/)[0]),
+  );
   const missing = [];
 
   const stable = [];
@@ -51,28 +59,25 @@ export function missingVersions(tags, recipeVersions) {
     if (/^\d+\.\d+\.\d+$/.test(version)) stable.push({ version, tag });
   }
 
-  const latestBySeries = new Map();
+  // Newest first, down to the newest one with a recipe: if the newest is only
+  // tagged, an older one may still be ready.
+  stable.sort((a, b) => compareVersions(b.version, a.version));
+  const upToDate = new Set();
   for (const entry of stable) {
     const minor = entry.version.split(".").slice(0, 2).join(".");
-    if (!supportedSeries(minor)) continue;
-    const current = latestBySeries.get(minor);
-    if (!current || compareVersions(entry.version, current.version) > 0) {
-      latestBySeries.set(minor, entry);
-    }
-  }
-  for (const entry of latestBySeries.values()) {
-    if (!recipes.has(entry.version)) missing.push(entry);
+    if (!supportedSeries(minor) || upToDate.has(minor)) continue;
+    if (recipes.has(entry.version)) upToDate.add(minor);
+    else missing.push(entry);
   }
 
   for (const tag of tags) {
     if (!PRERELEASE.test(tag)) continue;
     const version = prereleaseVersion(tag);
-    const minor = version.match(/^\d+\.\d+/)?.[0];
-    if (!minor || !supportedSeries(minor)) continue;
-    const stableTag = new RegExp(
-      `^v(${escape(minor.replace(".", "_"))}_\\d+|${escape(minor)}\\.\\d+)$`,
-    );
-    if (tags.some((t) => stableTag.test(t))) continue;
+    // The versions bin/update-ruby-recipe accepts.
+    if (!/^\d+\.\d+\.\d+-(preview|rc)\d+$/i.test(version)) continue;
+    const minor = version.match(/^\d+\.\d+/)[0];
+    if (!supportedSeries(minor)) continue;
+    if (stableSeries.has(minor)) continue;
     if (!recipes.has(version)) missing.push({ version, tag });
   }
 
