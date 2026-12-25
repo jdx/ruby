@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { check, cooldownMinutes } from "../src/index.mjs";
-import { missingVersions, recipeVersions } from "../src/versions.mjs";
+import { missingVersions, recipeVersions, tarballUrl } from "../src/versions.mjs";
 
 const old = ["v1_9_3_551", "v2_7_8", "v3_1_6", "v3_2_0_rc1", "v3_3_0_preview1"];
 const both = ["v3_2_11", "v3_3_13", "v3_4_12", "v4.0.9"];
@@ -66,16 +66,35 @@ test("cooldown backs off as a release ages", () => {
   assert.equal(cooldownMinutes(2000), null);
 });
 
-// check() against a stubbed GitHub API.
+test("tarball URLs match the ones in the recipes", () => {
+  assert.equal(tarballUrl("4.1.0"), "https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0.tar.gz");
+  assert.equal(
+    tarballUrl("4.1.0-preview2"),
+    "https://cache.ruby-lang.org/pub/ruby/4.1/ruby-4.1.0-preview2.tar.gz",
+  );
+});
+
+// check() against stubbed GitHub and cache.ruby-lang.org responses.
 const NOW = Date.parse("2026-12-25T03:30:00Z");
 const recipesYaml = `rubies:\n${current.map((v) => `  ${v}:\n    series: x\n`).join("")}`;
 
-function stubGitHub({ releases, runs }) {
+// tarballs maps a version to how many minutes ago it was uploaded.
+function stub({ tags, tarballs = {}, tarballStatus = 404, runs }) {
   const calls = [];
   globalThis.fetch = async (url, init = {}) => {
-    const path = new URL(url).pathname;
+    const { host, pathname: path } = new URL(url);
     calls.push(`${init.method ?? "GET"} ${path}`);
-    if (path === "/repos/ruby/ruby/releases") return Response.json(releases);
+    if (host === "cache.ruby-lang.org") {
+      assert.equal(init.method, "HEAD");
+      assert.equal(init.headers, undefined, "the token must stay on GitHub");
+      const version = path.match(/\/ruby-(.*)\.tar\.gz$/)[1];
+      if (!(version in tarballs)) return new Response(null, { status: tarballStatus });
+      const uploaded = new Date(NOW - tarballs[version] * 60000).toUTCString();
+      return new Response(null, { headers: { "last-modified": uploaded } });
+    }
+    if (path === "/repos/ruby/ruby/git/matching-refs/tags/v") {
+      return Response.json(tags.map((t) => ({ ref: `refs/tags/${t}` })));
+    }
     if (path === "/repos/jdx/ruby/contents/recipes/rubies.yml") return new Response(recipesYaml);
     if (path.endsWith("/runs")) return Response.json({ workflow_runs: runs });
     if (path.endsWith("/dispatches")) {
@@ -88,45 +107,53 @@ function stubGitHub({ releases, runs }) {
   return calls;
 }
 const env = { REPO: "jdx/ruby", GITHUB_TOKEN: "t" };
-const release = (tag, minutesAgo) => ({
-  tag_name: tag,
-  draft: false,
-  published_at: new Date(NOW - minutesAgo * 60000).toISOString(),
-});
 const run = (status, minutesAgo) => ({
   status,
   created_at: new Date(NOW - minutesAgo * 60000).toISOString(),
   html_url: "https://github.com/jdx/ruby/actions/runs/1",
 });
-const upToDate = both.map((t) => release(t, 60 * 24 * 30));
+const withNew = [...both, "v4.1.0"];
 
 test("does nothing when the recipes are current", async () => {
-  const calls = stubGitHub({ releases: upToDate, runs: [] });
+  const calls = stub({ tags: both, runs: [] });
   assert.equal((await check(env, NOW)).action, "none");
   assert.ok(!calls.some((c) => c.includes("/runs") || c.includes("dispatches")));
 });
-test("dispatches autobump for a fresh release", async () => {
-  const calls = stubGitHub({ releases: [release("v4.1.0", 1), ...upToDate], runs: [run("completed", 50)] });
+test("dispatches autobump for a fresh tarball", async () => {
+  const calls = stub({ tags: withNew, tarballs: { "4.1.0": 1 }, runs: [run("completed", 50)] });
   assert.deepEqual(await check(env, NOW), { action: "dispatched", versions: ["4.1.0"] });
   assert.ok(calls.includes("POST /repos/jdx/ruby/actions/workflows/autobump.yml/dispatches"));
 });
 test("waits while autobump is already running", async () => {
-  stubGitHub({ releases: [release("v4.1.0", 1), ...upToDate], runs: [run("in_progress", 1)] });
+  stub({ tags: withNew, tarballs: { "4.1.0": 1 }, runs: [run("in_progress", 1)] });
   assert.equal((await check(env, NOW)).action, "running");
 });
 test("sees an older run still working under a cancelled one", async () => {
-  stubGitHub({
-    releases: [release("v4.1.0", 1), ...upToDate],
+  stub({
+    tags: withNew, tarballs: { "4.1.0": 1 },
     runs: [run("completed", 1), run("in_progress", 4)],
   });
   assert.equal((await check(env, NOW)).action, "running");
 });
 test("waits out the cooldown after a recent run", async () => {
-  stubGitHub({ releases: [release("v4.1.0", 10), ...upToDate], runs: [run("completed", 2)] });
+  stub({ tags: withNew, tarballs: { "4.1.0": 10 }, runs: [run("completed", 2)] });
   assert.equal((await check(env, NOW)).action, "cooldown");
 });
-test("leaves releases older than a day to the hourly cron", async () => {
-  const calls = stubGitHub({ releases: [release("v4.1.0", 60 * 25), ...upToDate], runs: [] });
+test("leaves tarballs older than a day to the hourly cron", async () => {
+  const calls = stub({ tags: withNew, tarballs: { "4.1.0": 60 * 25 }, runs: [] });
   assert.equal((await check(env, NOW)).action, "stale");
   assert.ok(!calls.some((c) => c.includes("dispatches")));
+});
+test("waits for the tarball of a tagged version", async () => {
+  const calls = stub({ tags: withNew, runs: [] });
+  assert.deepEqual(await check(env, NOW), { action: "no-tarball", versions: ["4.1.0"] });
+  assert.ok(!calls.some((c) => c.includes("/runs") || c.includes("dispatches")));
+});
+test("a version without a tarball doesn't hold back one that has it", async () => {
+  stub({ tags: [...withNew, "v3_4_13"], tarballs: { "3.4.13": 1 }, runs: [] });
+  assert.deepEqual(await check(env, NOW), { action: "dispatched", versions: ["3.4.13"] });
+});
+test("reports a tarball server error instead of waiting", async () => {
+  stub({ tags: withNew, tarballStatus: 503, runs: [] });
+  await assert.rejects(check(env, NOW), /ruby-4\.1\.0\.tar\.gz: 503/);
 });

@@ -44,8 +44,8 @@ jobs:
           RECIPES_URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/recipes/rubies.yml
         run: |
           set -euo pipefail
-          # Every release has a tag, so the tag list is a superset of the
-          # release list the bump job reads: this can only over-report.
+          # The bump job reads the same tags. A tag comes before its tarball, so
+          # this can report a version the bump job has to leave for a later run.
           all_tags=$(git ls-remote --tags https://github.com/ruby/ruby.git \
             | sed -n 's|.*refs/tags/||p' | grep -v '\^{}$')
           recipes=$(curl -fsSL --retry 3 "$RECIPES_URL" | yq '.rubies | keys | .[]')
@@ -104,11 +104,12 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
       - name: Check for new stable Ruby versions
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          all_tags=$(gh release list --repo ruby/ruby --limit 200 --json tagName --jq '.[].tagName')
+          # Tags, not GitHub releases: upstream can publish the release hours
+          # after the tarball (4.1.0), and nothing here needs it.
+          all_tags=$(git ls-remote --tags https://github.com/ruby/ruby.git \
+            | sed -n 's|.*refs/tags/||p' | grep -v '\^{}$')
 
           minor_versions=$(echo "$all_tags" | grep -v -iE '(preview|rc)' | \
             sed 's/^v//; s/_/./g' | \
@@ -141,7 +142,7 @@ jobs:
             tarball_url="https://cache.ruby-lang.org/pub/ruby/${minor}/ruby-${latest}.tar.gz"
             echo "Fetching SHA256 for $tarball_url"
             if ! curl -fsSL "$tarball_url" -o /tmp/ruby.tar.gz; then
-              echo "Failed to download $tarball_url"
+              echo "::warning::Ruby $latest is tagged but $tarball_url could not be downloaded; a later run will retry"
               continue
             fi
             sha256=$(sha256sum /tmp/ruby.tar.gz | cut -d' ' -f1)
@@ -155,13 +156,12 @@ jobs:
           done
 
       - name: Check for prerelease Ruby versions
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          all_releases=$(gh release list --repo ruby/ruby --limit 200 --json tagName --jq '.[].tagName')
+          all_tags=$(git ls-remote --tags https://github.com/ruby/ruby.git \
+            | sed -n 's|.*refs/tags/||p' | grep -v '\^{}$')
 
-          echo "$all_releases" | while read -r tag; do
+          echo "$all_tags" | while read -r tag; do
             if ! echo "$tag" | grep -qiE '(preview|rc)'; then
               continue
             fi
@@ -172,10 +172,13 @@ jobs:
               version=$(echo "$tag" | sed 's/^v//; s/_/./g' | sed 's/\.\(preview\)/-\1/i; s/\.\(rc\)/-\1/i')
             fi
 
-            minor=$(echo "$version" | grep -oE '^[0-9]+\.[0-9]+')
+            minor=$(echo "$version" | grep -oE '^[0-9]+\.[0-9]+' || true)
+            if ! awk -F. '$1 > 3 || ($1 == 3 && $2 >= 2) { ok = 1 } END { exit !ok }' <<< "$minor"; then
+              continue
+            fi
             underscore_pattern="^v${minor//./_}_[0-9]+$"
             dot_pattern="^v${minor//./\\.}\.[0-9]+$"
-            if echo "$all_releases" | grep -qE "(${underscore_pattern}|${dot_pattern})"; then
+            if grep -qE "(${underscore_pattern}|${dot_pattern})" <<< "$all_tags"; then
               echo "Skipping $version - stable releases exist for $minor series"
               continue
             fi
@@ -188,7 +191,7 @@ jobs:
             tarball_url="https://cache.ruby-lang.org/pub/ruby/${minor}/ruby-${version}.tar.gz"
             echo "Fetching SHA256 for $tarball_url"
             if ! curl -fsSL "$tarball_url" -o /tmp/ruby.tar.gz; then
-              echo "Failed to download $tarball_url"
+              echo "::warning::Ruby $version is tagged but $tarball_url could not be downloaded; a later run will retry"
               continue
             fi
             sha256=$(sha256sum /tmp/ruby.tar.gz | cut -d' ' -f1)

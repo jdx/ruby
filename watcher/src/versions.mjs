@@ -1,4 +1,4 @@
-// Decides which upstream Ruby releases the autobump workflow would add.
+// Decides which upstream Ruby tags the autobump workflow would add.
 //
 // Mirrors the version selection in .github/workflows/autobump.yml so the
 // watcher only dispatches autobump when that run would actually add a recipe:
@@ -39,7 +39,13 @@ function escape(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-// Returns [{ version, tag }] for every release autobump would add a recipe for.
+// The URL autobump downloads for a version.
+export function tarballUrl(version) {
+  const series = version.match(/^\d+\.\d+/)[0];
+  return `https://cache.ruby-lang.org/pub/ruby/${series}/ruby-${version}.tar.gz`;
+}
+
+// Returns [{ version, tag }] for every tag autobump would add a recipe for.
 export function missingVersions(tags, recipeVersions) {
   const recipes = new Set(recipeVersions);
   const missing = [];

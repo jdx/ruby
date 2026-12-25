@@ -120,7 +120,16 @@ jobs:
             fi
             echo "has_changelog=true" >> "$GITHUB_OUTPUT"
           else
-            echo "has_changelog=false" >> "$GITHUB_OUTPUT"
+            # Upstream can publish its GitHub release hours after the tarball. The
+            # tag's page exists either way, and becomes the release once published.
+            tag=$(git ls-remote --tags https://github.com/ruby/ruby.git "refs/tags/$ruby_tag" "refs/tags/v${VERSION}" | \
+              sed 's|.*refs/tags/||' | head -1)
+            if [[ -n "$tag" ]]; then
+              echo "See [Ruby's release notes](https://github.com/ruby/ruby/releases/tag/$tag)." > /tmp/ruby_changelog.md
+              echo "has_changelog=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "has_changelog=false" >> "$GITHUB_OUTPUT"
+            fi
           fi
 
       - name: Create releases
