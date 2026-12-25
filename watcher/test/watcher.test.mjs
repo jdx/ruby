@@ -97,6 +97,7 @@ function stub({ tags, tarballs = {}, tarballStatus = 404, runs }) {
     calls.push(`${init.method ?? "GET"} ${path}`);
     if (host === "cache.ruby-lang.org") {
       assert.equal(init.method, "HEAD");
+      assert.ok(init.signal instanceof AbortSignal, "a stuck lookup must time out");
       assert.equal(init.headers, undefined, "the token must stay on GitHub");
       const version = path.match(/\/ruby-(.*)\.tar\.gz$/)[1];
       if (!(version in tarballs)) return new Response(null, { status: tarballStatus });

@@ -127,7 +127,16 @@ jobs:
           else
             # Upstream can publish its GitHub release hours after the tarball. The
             # tag's page exists either way, and becomes the release once published.
-            echo "See [Ruby's release notes](https://github.com/ruby/ruby/releases/tag/$ruby_tag)." > /tmp/ruby_changelog.md
+            url=$(echo "$release_info" | jq -r '.url // empty')
+            if [[ -z "$url" ]]; then
+              # A failed lookup keeps the usual spelling: a link isn't worth failing for.
+              refs=$(git ls-remote --tags https://github.com/ruby/ruby.git "refs/tags/$ruby_tag" "refs/tags/$other_tag" || true)
+              if [[ "$refs" != *"refs/tags/$ruby_tag"* && "$refs" == *"refs/tags/$other_tag"* ]]; then
+                ruby_tag="$other_tag"
+              fi
+              url="https://github.com/ruby/ruby/releases/tag/$ruby_tag"
+            fi
+            echo "See [Ruby's release notes]($url)." > /tmp/ruby_changelog.md
           fi
 
       - name: Create releases

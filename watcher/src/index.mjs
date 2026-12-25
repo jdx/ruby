@@ -44,7 +44,12 @@ async function github(env, path, init = {}) {
 // Upstream pushes the tag first and the tarball up to a few hours later.
 async function tarballUploaded(version) {
   const url = tarballUrl(version);
-  const res = await fetch(url, { method: "HEAD", cache: "no-store" });
+  // The timeout keeps one stuck lookup from holding back a version that is ready.
+  const res = await fetch(url, {
+    method: "HEAD",
+    cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
+  });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`HEAD ${url}: ${res.status}`);
   return Date.parse(res.headers.get("last-modified") ?? "");
