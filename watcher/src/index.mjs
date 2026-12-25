@@ -66,12 +66,20 @@ export async function check(env, now = Date.now()) {
   const missing = missingVersions(tags, recipeVersions(recipes)).map((m) => m.version);
   if (missing.length === 0) return { action: "none" };
 
-  const uploads = await Promise.all(missing.map(tarballUploaded));
-  const versions = missing.filter((_, i) => uploads[i] !== null);
-  if (versions.length === 0) return { action: "no-tarball", versions: missing };
-  const cooldowns = uploads
-    .filter((uploaded) => uploaded !== null)
-    .map((uploaded) => cooldownMinutes((now - uploaded) / 60000))
+  // A failed lookup must not hold back a version that is ready.
+  const lookups = await Promise.allSettled(missing.map(tarballUploaded));
+  const errors = lookups.filter((l) => l.status === "rejected").map((l) => l.reason);
+  const ready = missing
+    .map((version, i) => ({ version, uploaded: lookups[i].value ?? null }))
+    .filter((r) => r.uploaded !== null);
+  if (ready.length === 0) {
+    if (errors.length > 0) throw errors[0];
+    return { action: "no-tarball", versions: missing };
+  }
+  for (const error of errors) console.error(error);
+  const versions = ready.map((r) => r.version);
+  const cooldowns = ready
+    .map(({ uploaded }) => cooldownMinutes((now - uploaded) / 60000))
     .filter((c) => c !== null);
   if (cooldowns.length === 0) return { action: "stale", versions };
   const cooldown = Math.min(...cooldowns);

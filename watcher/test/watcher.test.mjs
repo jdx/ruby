@@ -157,3 +157,9 @@ test("reports a tarball server error instead of waiting", async () => {
   stub({ tags: withNew, tarballStatus: 503, runs: [] });
   await assert.rejects(check(env, NOW), /ruby-4\.1\.0\.tar\.gz: 503/);
 });
+test("a tarball server error doesn't hold back a version that is ready", async (t) => {
+  const logged = t.mock.method(console, "error", () => {});
+  stub({ tags: [...withNew, "v3_4_13"], tarballs: { "3.4.13": 1 }, tarballStatus: 503, runs: [] });
+  assert.deepEqual(await check(env, NOW), { action: "dispatched", versions: ["3.4.13"] });
+  assert.match(String(logged.mock.calls[0].arguments[0]), /ruby-4\.1\.0\.tar\.gz: 503/);
+});
