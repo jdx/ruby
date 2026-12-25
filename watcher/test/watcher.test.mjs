@@ -48,6 +48,12 @@ test("prerelease of a series whose stable version is only tagged", () => {
   assert.deepEqual(missing([...both, "v4.2.0-rc1", "v4.2.0"], current), ["4.2.0", "4.2.0-rc1"]);
   assert.deepEqual(missing([...both, "v4.2.0-rc1", "v4.2.0"], [...current, "4.2.0"]), []);
 });
+test("odd prerelease tags", () => {
+  assert.deepEqual(missing([...both, "v4.2.0-preview", "v4.2.0-rc1-test"], current), []);
+});
+test("older patches above the newest recipe are fallbacks", () => {
+  assert.deepEqual(missing([...both, "v3_4_13", "v3_4_14"], current), ["3.4.14", "3.4.13"]);
+});
 test("patch versions compare numerically", () => {
   assert.deepEqual(missing(["v4.0.9", "v4.0.10"], ["4.0.9"]), ["4.0.10"]);
 });
@@ -68,6 +74,7 @@ test("cooldown backs off as a release ages", () => {
   assert.equal(cooldownMinutes(5), 3);
   assert.equal(cooldownMinutes(300), 30);
   assert.equal(cooldownMinutes(2000), null);
+  assert.equal(cooldownMinutes(NaN), 30);
 });
 
 test("tarball URLs match the ones in the recipes", () => {
@@ -93,6 +100,7 @@ function stub({ tags, tarballs = {}, tarballStatus = 404, runs }) {
       assert.equal(init.headers, undefined, "the token must stay on GitHub");
       const version = path.match(/\/ruby-(.*)\.tar\.gz$/)[1];
       if (!(version in tarballs)) return new Response(null, { status: tarballStatus });
+      if (tarballs[version] === null) return new Response(null);
       const uploaded = new Date(NOW - tarballs[version] * 60000).toUTCString();
       return new Response(null, { headers: { "last-modified": uploaded } });
     }
@@ -156,6 +164,14 @@ test("waits for the tarball of a tagged version", async () => {
 test("a version without a tarball doesn't hold back one that has it", async () => {
   stub({ tags: [...withNew, "v3_4_13"], tarballs: { "3.4.13": 1 }, runs: [] });
   assert.deepEqual(await check(env, NOW), { action: "dispatched", versions: ["3.4.13"] });
+});
+test("falls back to an older patch while the newest is only tagged", async () => {
+  stub({ tags: [...both, "v3_4_13", "v3_4_14"], tarballs: { "3.4.13": 1 }, runs: [] });
+  assert.deepEqual(await check(env, NOW), { action: "dispatched", versions: ["3.4.13"] });
+});
+test("dispatches for a tarball with no upload time", async () => {
+  stub({ tags: withNew, tarballs: { "4.1.0": null }, runs: [run("completed", 40)] });
+  assert.equal((await check(env, NOW)).action, "dispatched");
 });
 test("reports a tarball server error instead of waiting", async () => {
   stub({ tags: withNew, tarballStatus: 503, runs: [] });

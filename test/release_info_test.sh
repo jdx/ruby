@@ -4,7 +4,7 @@
 # tag's page while that release doesn't exist yet.
 #
 # The step is extracted from the workflow, so this tests the code that runs in
-# CI. `gh` and `git ls-remote` are stubbed.
+# CI. `gh` is stubbed.
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -25,30 +25,15 @@ cat > "$work/stubs/gh" <<'STUB'
 [ "$3" = "$FIXTURE_RELEASE" ] || exit 1
 echo '{"publishedAt":"2026-12-25T04:00:00Z","body":"upstream notes","url":"https://example.com"}'
 STUB
-cat > "$work/stubs/git" <<'STUB'
-#!/usr/bin/env bash
-# git ls-remote --tags URL REF...
-[ "$1" = ls-remote ] || { echo "unexpected git $*" >&2; exit 1; }
-# Fail the first FIXTURE_FAILURES lookups.
-echo x >> "$FIXTURE_CALLS"
-[ "$(wc -l < "$FIXTURE_CALLS")" -gt "${FIXTURE_FAILURES:-0}" ] || exit 128
-for ref in "${@:4}"; do
-  if [ "$ref" = "refs/tags/$FIXTURE_TAG" ]; then
-    printf '0000000000000000000000000000000000000000\t%s\n' "$ref"
-  fi
-done
-STUB
-printf '#!/usr/bin/env bash\n' > "$work/stubs/sleep"
 chmod +x "$work"/stubs/*
-export FIXTURE_CALLS="$work/calls"
 
 failures=0
 
-# run_info NAME VERSION TAG RELEASE EXPECTED_NOTES (TAG and RELEASE may be empty)
+# run_info NAME VERSION RELEASE_TAG EXPECTED_NOTES (an empty tag means no release)
 run_info() {
-  local name=$1 version=$2 tag=$3 release=$4 expected=$5 got
-  rm -f "$work/ruby_changelog.md" "$work/calls"
-  if ! VERSION=$version FIXTURE_TAG=$tag FIXTURE_RELEASE=$release GITHUB_OUTPUT="$work/output" \
+  local name=$1 version=$2 release=$3 expected=$4 got
+  rm -f "$work/ruby_changelog.md"
+  if ! VERSION=$version FIXTURE_RELEASE=$release GITHUB_OUTPUT="$work/output" \
     PATH="$work/stubs:$PATH" bash -e "$work/info.sh" > "$work/log" 2>&1; then
     cat "$work/log"
     echo "FAIL $name: step errored"
@@ -66,23 +51,14 @@ run_info() {
 
 link() { echo "See [Ruby's release notes](https://github.com/ruby/ruby/releases/tag/$1)."; }
 
-run_info "release, dotted tag" 4.1.0 v4.1.0 v4.1.0 "upstream notes"
-run_info "release, underscore prerelease tag" 3.5.0-preview1 v3_5_0_preview1 v3_5_0_preview1 "upstream notes"
-run_info "tag only, dotted" 4.1.0 v4.1.0 "" "$(link v4.1.0)"
-run_info "tag only, underscore" 3.4.13 v3_4_13 "" "$(link v3_4_13)"
-run_info "tag only, dotted prerelease" 4.1.0-preview2 v4.1.0-preview2 "" "$(link v4.1.0-preview2)"
-run_info "tag only, underscore preview" 4.2.0-preview1 v4_2_0_preview1 "" "$(link v4_2_0_preview1)"
-run_info "tag only, underscore rc" 4.2.0-rc1 v4_2_0_rc1 "" "$(link v4_2_0_rc1)"
-run_info "no tag" 9.9.9 "" "" ""
-FIXTURE_FAILURES=2 run_info "tag lookup recovers" 4.1.0 v4.1.0 "" "$(link v4.1.0)"
-rm -f "$work/calls"
-if VERSION=4.1.0 FIXTURE_TAG=v4.1.0 FIXTURE_RELEASE="" FIXTURE_FAILURES=3 GITHUB_OUTPUT="$work/output" \
-  PATH="$work/stubs:$PATH" bash -e "$work/info.sh" > "$work/log" 2>&1; then
-  echo "FAIL tag lookup keeps failing: the step passed"
-  failures=$((failures + 1))
-else
-  echo "ok   tag lookup keeps failing"
-fi
+run_info "release, 4.x" 4.1.0 v4.1.0 "upstream notes"
+run_info "release, 4.x prerelease" 4.1.0-preview2 v4.1.0-preview2 "upstream notes"
+run_info "release, 3.x" 3.4.13 v3_4_13 "upstream notes"
+run_info "release, 3.x prerelease" 3.5.0-preview1 v3_5_0_preview1 "upstream notes"
+run_info "no release yet, 4.x" 4.1.0 "" "$(link v4.1.0)"
+run_info "no release yet, 4.x prerelease" 4.2.0-rc1 "" "$(link v4.2.0-rc1)"
+run_info "no release yet, 3.x" 3.4.13 "" "$(link v3_4_13)"
+run_info "no release yet, 3.x prerelease" 3.5.0-preview1 "" "$(link v3_5_0_preview1)"
 
 if [ "$failures" -ne 0 ]; then
   echo "$failures check(s) failed"

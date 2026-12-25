@@ -70,8 +70,9 @@ jobs:
             else
               version=$(sed 's/^v//; s/_/./g' <<< "$tag" | sed 's/\.\(preview\)/-\1/i; s/\.\(rc\)/-\1/i')
             fi
-            minor=$(grep -oE '^[0-9]+\.[0-9]+' <<< "$version" || true)
-            [ -n "$minor" ] || continue
+            # The versions bin/update-ruby-recipe accepts.
+            grep -qiE '^[0-9]+\.[0-9]+\.[0-9]+-(preview|rc)[0-9]+$' <<< "$version" || continue
+            minor=$(grep -oE '^[0-9]+\.[0-9]+' <<< "$version")
             awk -F. '$1 > 3 || ($1 == 3 && $2 >= 2) { ok = 1 } END { exit !ok }' <<< "$minor" || continue
             # Superseded once the series has a stable recipe, not just a stable tag.
             if grep -qxE "${minor//./\\.}\.[0-9]+" <<< "$recipes"; then
@@ -120,27 +121,30 @@ jobs:
           echo "Discovered minor series: $(echo $minor_versions | tr '\n' ' ')"
 
           for minor in $minor_versions; do
-            latest=$(echo "$stable" | grep -E "^${minor//./\\.}\.[0-9]+$" | sort -V | tail -1)
+            # Newest first, down to the newest one with a recipe: if the newest is
+            # only tagged, an older one may still be ready.
+            for version in $(echo "$stable" | grep -E "^${minor//./\\.}\.[0-9]+$" | sort -rV); do
+              if ruby -ryaml -e 'exit(YAML.load_file("recipes/rubies.yml").fetch("rubies").key?(ARGV.fetch(0)) ? 0 : 1)' "$version"; then
+                echo "Recipe already exists: $version"
+                break
+              fi
 
-            if ruby -ryaml -e 'exit(YAML.load_file("recipes/rubies.yml").fetch("rubies").key?(ARGV.fetch(0)) ? 0 : 1)' "$latest"; then
-              echo "Recipe already exists: $latest"
-              continue
-            fi
+              tarball_url="https://cache.ruby-lang.org/pub/ruby/${minor}/ruby-${version}.tar.gz"
+              echo "Fetching SHA256 for $tarball_url"
+              if ! curl -fsSL "$tarball_url" -o /tmp/ruby.tar.gz; then
+                echo "::warning::Ruby $version is tagged but $tarball_url could not be downloaded; a later run will retry"
+                continue
+              fi
+              sha256=$(sha256sum /tmp/ruby.tar.gz | cut -d' ' -f1)
 
-            tarball_url="https://cache.ruby-lang.org/pub/ruby/${minor}/ruby-${latest}.tar.gz"
-            echo "Fetching SHA256 for $tarball_url"
-            if ! curl -fsSL "$tarball_url" -o /tmp/ruby.tar.gz; then
-              echo "::warning::Ruby $latest is tagged but $tarball_url could not be downloaded; a later run will retry"
-              continue
-            fi
-            sha256=$(sha256sum /tmp/ruby.tar.gz | cut -d' ' -f1)
-
-            bin/update-ruby-recipe "$latest" "$tarball_url" "$sha256"
-            bin/validate-recipes
-            if ! git diff --quiet -- recipes/rubies.yml recipes/series.yml; then
-              git add recipes/rubies.yml recipes/series.yml
-              git commit -m "Add Ruby ${latest}"
-            fi
+              bin/update-ruby-recipe "$version" "$tarball_url" "$sha256"
+              bin/validate-recipes
+              if ! git diff --quiet -- recipes/rubies.yml recipes/series.yml; then
+                git add recipes/rubies.yml recipes/series.yml
+                git commit -m "Add Ruby ${version}"
+              fi
+              break
+            done
           done
 
       - name: Check for prerelease Ruby versions
@@ -160,7 +164,11 @@ jobs:
               version=$(echo "$tag" | sed 's/^v//; s/_/./g' | sed 's/\.\(preview\)/-\1/i; s/\.\(rc\)/-\1/i')
             fi
 
-            minor=$(echo "$version" | grep -oE '^[0-9]+\.[0-9]+' || true)
+            # The versions bin/update-ruby-recipe accepts.
+            if ! echo "$version" | grep -qiE '^[0-9]+\.[0-9]+\.[0-9]+-(preview|rc)[0-9]+$'; then
+              continue
+            fi
+            minor=$(echo "$version" | grep -oE '^[0-9]+\.[0-9]+')
             if ! awk -F. '$1 > 3 || ($1 == 3 && $2 >= 2) { ok = 1 } END { exit !ok }' <<< "$minor"; then
               continue
             fi

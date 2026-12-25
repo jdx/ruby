@@ -114,6 +114,13 @@ run_bump "prerelease superseded by a stable version from the same run" "4.2.0" \
   "$old $both v4.2.0-rc1 v4.2.0" "$current" "4.2.0-rc1 4.2.0"
 run_bump "odd tag in a series of its own" "3.4.13" \
   "$old $both v4.3.0-test v4_4 v3_4_13" "$current" "3.4.13"
+run_bump "odd prerelease tag whose tarball exists" "3.4.13 4.2.0-preview1" \
+  "$old $both v3_4_13 v4.2.0-preview v4.2.0-rc1-test v4.2.0-preview1" "$current" \
+  "3.4.13 4.2.0-preview 4.2.0-rc1-test 4.2.0-preview1"
+run_bump "newest patch only tagged, older one ready" "3.4.13" \
+  "$old $both v3_4_13 v3_4_14" "$current" "3.4.13"
+run_bump "only the newest ready patch is added" "3.4.14" \
+  "$old $both v3_4_13 v3_4_14" "$current" "3.4.13 3.4.14"
 
 if [ "$failures" -ne 0 ]; then
   echo "$failures check(s) failed"

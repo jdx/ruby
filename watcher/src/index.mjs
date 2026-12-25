@@ -17,8 +17,8 @@ const WORKFLOW = "autobump.yml";
 // failure email take over.
 export function cooldownMinutes(ageMinutes) {
   if (ageMinutes < 120) return 3;
-  if (ageMinutes < 24 * 60) return 30;
-  return null;
+  if (ageMinutes >= 24 * 60) return null;
+  return 30; // also when the upload time is unknown (NaN)
 }
 
 async function github(env, path, init = {}) {
@@ -39,16 +39,15 @@ async function github(env, path, init = {}) {
   return res;
 }
 
-// When the version's source tarball was uploaded, or null if it isn't there yet.
+// When the version's source tarball was uploaded, NaN if the server doesn't say,
+// or null if it isn't there yet.
 // Upstream pushes the tag first and the tarball up to a few hours later.
 async function tarballUploaded(version) {
   const url = tarballUrl(version);
   const res = await fetch(url, { method: "HEAD", cache: "no-store" });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`HEAD ${url}: ${res.status}`);
-  const uploaded = Date.parse(res.headers.get("last-modified"));
-  if (Number.isNaN(uploaded)) throw new Error(`HEAD ${url}: no usable last-modified`);
-  return uploaded;
+  return Date.parse(res.headers.get("last-modified") ?? "");
 }
 
 export async function check(env, now = Date.now()) {
