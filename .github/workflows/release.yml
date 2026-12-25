@@ -88,13 +88,16 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           # Upstream's tag for a version: v3_4_1 and v3_5_0_preview1, but v4.0.0 and
-          # v4.1.0-preview1 since Ruby 4.
+          # v4.1.0-preview1 since Ruby 4. Look for a release under the other spelling
+          # too, since autobump accepts both.
+          ruby_tag="v${VERSION//[.-]/_}"
+          other_tag="v${VERSION}"
           if (( ${VERSION%%.*} >= 4 )); then
             ruby_tag="v${VERSION}"
-          else
-            ruby_tag="v${VERSION//[.-]/_}"
+            other_tag="v${VERSION//[.-]/_}"
           fi
-          release_info=$(gh release view "$ruby_tag" --repo ruby/ruby --json publishedAt,body,url 2>/dev/null || echo "{}")
+          release_info=$(gh release view "$ruby_tag" --repo ruby/ruby --json publishedAt,body,url 2>/dev/null || \
+                         gh release view "$other_tag" --repo ruby/ruby --json publishedAt,body,url 2>/dev/null || echo "{}")
 
           release_date=$(echo "$release_info" | jq -r '.publishedAt // empty')
           if [[ -n "$release_date" ]]; then

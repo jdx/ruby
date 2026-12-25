@@ -74,7 +74,7 @@ test("cooldown backs off as a release ages", () => {
   assert.equal(cooldownMinutes(5), 3);
   assert.equal(cooldownMinutes(300), 30);
   assert.equal(cooldownMinutes(2000), null);
-  assert.equal(cooldownMinutes(NaN), 30);
+  assert.equal(cooldownMinutes(NaN), null);
 });
 
 test("tarball URLs match the ones in the recipes", () => {
@@ -169,9 +169,9 @@ test("falls back to an older patch while the newest is only tagged", async () =>
   stub({ tags: [...both, "v3_4_13", "v3_4_14"], tarballs: { "3.4.13": 1 }, runs: [] });
   assert.deepEqual(await check(env, NOW), { action: "dispatched", versions: ["3.4.13"] });
 });
-test("dispatches for a tarball with no upload time", async () => {
-  stub({ tags: withNew, tarballs: { "4.1.0": null }, runs: [run("completed", 40)] });
-  assert.equal((await check(env, NOW)).action, "dispatched");
+test("leaves a tarball with no upload time to the hourly cron", async () => {
+  stub({ tags: withNew, tarballs: { "4.1.0": null }, runs: [] });
+  assert.deepEqual(await check(env, NOW), { action: "stale", versions: ["4.1.0"] });
 });
 test("reports a tarball server error instead of waiting", async () => {
   stub({ tags: withNew, tarballStatus: 503, runs: [] });

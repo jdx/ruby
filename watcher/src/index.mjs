@@ -17,8 +17,8 @@ const WORKFLOW = "autobump.yml";
 // failure email take over.
 export function cooldownMinutes(ageMinutes) {
   if (ageMinutes < 120) return 3;
-  if (ageMinutes >= 24 * 60) return null;
-  return 30; // also when the upload time is unknown (NaN)
+  if (ageMinutes < 24 * 60) return 30;
+  return null; // also when the upload time is unknown (NaN), so retries always end
 }
 
 async function github(env, path, init = {}) {
