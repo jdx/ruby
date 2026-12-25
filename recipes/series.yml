@@ -7,9 +7,9 @@ defaults:
       url: https://rubygems.org/downloads/msgpack-1.8.8.gem
       sha256: c7eab4ba08d2b272bf1d8bf1c2f9342b90d8e7a230efd2bf66389052f123320e
     bootsnap:
-      version: 1.27.0
-      url: https://rubygems.org/downloads/bootsnap-1.27.0.gem
-      sha256: f36ce46cec20832af8b3896da403e26d5784dd744bc9491a94f9e32f3920405e
+      version: 1.27.1
+      url: https://rubygems.org/downloads/bootsnap-1.27.1.gem
+      sha256: edb8a9b07cec3f0ae9471035a2ec9309abddaa2cbe68d65bf6f2a9701bce4676
   requires_matching_baseruby: false
   use_libedit: false
 series:
@@ -22,9 +22,9 @@ series:
         url: https://rubygems.org/downloads/msgpack-1.8.8.gem
         sha256: c7eab4ba08d2b272bf1d8bf1c2f9342b90d8e7a230efd2bf66389052f123320e
       bootsnap:
-        version: 1.27.0
-        url: https://rubygems.org/downloads/bootsnap-1.27.0.gem
-        sha256: f36ce46cec20832af8b3896da403e26d5784dd744bc9491a94f9e32f3920405e
+        version: 1.27.1
+        url: https://rubygems.org/downloads/bootsnap-1.27.1.gem
+        sha256: edb8a9b07cec3f0ae9471035a2ec9309abddaa2cbe68d65bf6f2a9701bce4676
   "3.3":
     bundled_gems:
       msgpack:
@@ -32,9 +32,9 @@ series:
         url: https://rubygems.org/downloads/msgpack-1.8.8.gem
         sha256: c7eab4ba08d2b272bf1d8bf1c2f9342b90d8e7a230efd2bf66389052f123320e
       bootsnap:
-        version: 1.27.0
-        url: https://rubygems.org/downloads/bootsnap-1.27.0.gem
-        sha256: f36ce46cec20832af8b3896da403e26d5784dd744bc9491a94f9e32f3920405e
+        version: 1.27.1
+        url: https://rubygems.org/downloads/bootsnap-1.27.1.gem
+        sha256: edb8a9b07cec3f0ae9471035a2ec9309abddaa2cbe68d65bf6f2a9701bce4676
   "3.4": {}
   "3.5": {}
   "4.0": {}
