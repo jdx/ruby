@@ -38,7 +38,9 @@ esac
 STUB
 cat > "$work/stubs/curl" <<'STUB'
 #!/usr/bin/env bash
-# curl -fsSL URL -o FILE
+# curl -fsSL URL -o FILE --max-time SECONDS
+# Without a limit, one stuck download uses up the job before its final push.
+[ "$5" = --max-time ] || { echo "curl needs --max-time" >&2; kill "$PPID"; exit 1; }
 version=${2##*/ruby-}
 grep -qxF -- "${version%.tar.gz}" "$FIXTURE_TARBALLS" || exit 22
 echo "$2" > "$4"

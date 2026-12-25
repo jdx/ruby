@@ -87,17 +87,19 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          # Upstream's tag for a version: v3_4_1 and v3_5_0_preview1, but v4.0.0 and
-          # v4.1.0-preview1 since Ruby 4. Look for a release under the other spelling
-          # too, since autobump accepts both.
-          ruby_tag="v${VERSION//[.-]/_}"
-          other_tag="v${VERSION}"
+          # Every tag spelling autobump accepts for a version, the usual one first:
+          # v3_4_1 and v3_5_0_preview1, but v4.0.0 and v4.1.0-preview1 since Ruby 4.
+          tags=("v${VERSION//[.-]/_}" "v${VERSION//./_}" "v${VERSION}")
           if (( ${VERSION%%.*} >= 4 )); then
-            ruby_tag="v${VERSION}"
-            other_tag="v${VERSION//[.-]/_}"
+            tags=("v${VERSION}" "${tags[@]}")
           fi
-          release_info=$(gh release view "$ruby_tag" --repo ruby/ruby --json publishedAt,body,url 2>/dev/null || \
-                         gh release view "$other_tag" --repo ruby/ruby --json publishedAt,body,url 2>/dev/null || echo "{}")
+          release_info="{}"
+          for tag in "${tags[@]}"; do
+            if info=$(gh release view "$tag" --repo ruby/ruby --json publishedAt,body,url 2>/dev/null); then
+              release_info="$info"
+              break
+            fi
+          done
 
           release_date=$(echo "$release_info" | jq -r '.publishedAt // empty')
           if [[ -n "$release_date" ]]; then
@@ -107,7 +109,7 @@ jobs:
             echo "Found Ruby $VERSION release date: $formatted_date"
           else
             echo "date=" >> "$GITHUB_OUTPUT"
-            echo "Could not find Ruby release date for $ruby_tag"
+            echo "Could not find Ruby release date for $VERSION"
           fi
 
           # Save changelog body to file (handles multiline content)
@@ -130,11 +132,14 @@ jobs:
             url=$(echo "$release_info" | jq -r '.url // empty')
             if [[ -z "$url" ]]; then
               # A failed lookup keeps the usual spelling: a link isn't worth failing for.
-              refs=$(git ls-remote --tags https://github.com/ruby/ruby.git "refs/tags/$ruby_tag" "refs/tags/$other_tag" || true)
-              if [[ "$refs" != *"refs/tags/$ruby_tag"* && "$refs" == *"refs/tags/$other_tag"* ]]; then
-                ruby_tag="$other_tag"
-              fi
-              url="https://github.com/ruby/ruby/releases/tag/$ruby_tag"
+              refs=$(git ls-remote --tags https://github.com/ruby/ruby.git "${tags[@]/#/refs/tags/}" || true)
+              url="https://github.com/ruby/ruby/releases/tag/${tags[0]}"
+              for tag in "${tags[@]}"; do
+                if grep -q "refs/tags/$tag$" <<< "$refs"; then
+                  url="https://github.com/ruby/ruby/releases/tag/$tag"
+                  break
+                fi
+              done
             fi
             echo "See [Ruby's release notes]($url)." > /tmp/ruby_changelog.md
           fi

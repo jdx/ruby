@@ -131,7 +131,7 @@ jobs:
 
               tarball_url="https://cache.ruby-lang.org/pub/ruby/${minor}/ruby-${version}.tar.gz"
               echo "Fetching SHA256 for $tarball_url"
-              if ! curl -fsSL "$tarball_url" -o /tmp/ruby.tar.gz; then
+              if ! curl -fsSL "$tarball_url" -o /tmp/ruby.tar.gz --max-time 120; then
                 echo "::warning::Ruby $version is tagged but $tarball_url could not be downloaded; a later run will retry"
                 continue
               fi
@@ -186,7 +186,7 @@ jobs:
 
             tarball_url="https://cache.ruby-lang.org/pub/ruby/${minor}/ruby-${version}.tar.gz"
             echo "Fetching SHA256 for $tarball_url"
-            if ! curl -fsSL "$tarball_url" -o /tmp/ruby.tar.gz; then
+            if ! curl -fsSL "$tarball_url" -o /tmp/ruby.tar.gz --max-time 120; then
               echo "::warning::Ruby $version is tagged but $tarball_url could not be downloaded; a later run will retry"
               continue
             fi
