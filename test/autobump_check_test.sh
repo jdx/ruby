@@ -16,7 +16,7 @@ ruby -ryaml -e '
   puts steps.find { |s| s["id"] == "compare" }.fetch("run")
 ' "$root/.github/workflows/autobump.yml" > "$work/check.sh"
 
-mkdir "$work/bin"
+mkdir "$work/bin" "$work/tmp"
 cat > "$work/bin/git" <<'STUB'
 #!/usr/bin/env bash
 [ "$1" = ls-remote ] || { echo "unexpected git $*" >&2; exit 1; }
@@ -27,7 +27,13 @@ done < "$FIXTURE_TAGS"
 STUB
 cat > "$work/bin/curl" <<'STUB'
 #!/usr/bin/env bash
-cat "$FIXTURE_RECIPES"
+out=
+while [ $# -gt 0 ]; do
+  if [ "$1" = -o ]; then out=$2; shift; fi
+  shift
+done
+[ -n "$out" ] || { echo "expected curl -o FILE" >&2; exit 1; }
+cat "$FIXTURE_RECIPES" > "$out"
 STUB
 chmod +x "$work/bin/git" "$work/bin/curl"
 
@@ -45,7 +51,7 @@ run_check() {
   } > "$work/recipes.yml"
   : > "$work/output"
   FIXTURE_TAGS="$work/tags" FIXTURE_RECIPES="$work/recipes.yml" GITHUB_OUTPUT="$work/output" \
-    PATH="$work/bin:$PATH" RECIPES_URL=unused \
+    PATH="$work/bin:$PATH" RUNNER_TEMP="$work/tmp" RECIPES_URL=unused \
     bash -eo pipefail "$work/check.sh" > "$work/log" 2>&1 || { cat "$work/log"; echo "FAIL $name: script errored"; failures=$((failures + 1)); return; }
   local got
   got=$(sed -n 's/^needs_bump=//p' "$work/output")
