@@ -48,7 +48,12 @@ jobs:
           # this can report a version the bump job has to leave for a later run.
           all_tags=$(git ls-remote --tags https://github.com/ruby/ruby.git \
             | sed -n 's|.*refs/tags/||p' | grep -v '\^{}$')
-          recipes=$(curl -fsSL --retry 3 "$RECIPES_URL" | yq '.rubies | keys | .[]')
+          # raw.githubusercontent.com can return 503 for longer than a few retries last.
+          # A fixed delay: exponential backoff can overshoot --retry-max-time by minutes.
+          # Not piped to yq: a retry would append to what a cut-off attempt wrote.
+          recipes_file="$RUNNER_TEMP/rubies.yml"
+          curl -fsSL --max-time 10 --retry 12 --retry-delay 10 --retry-max-time 120 -o "$recipes_file" "$RECIPES_URL"
+          recipes=$(yq '.rubies | keys | .[]' "$recipes_file")
 
           has_recipe() { grep -qxF -- "$1" <<< "$recipes"; }
           needs_bump=false
