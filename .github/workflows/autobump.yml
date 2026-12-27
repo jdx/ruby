@@ -49,7 +49,8 @@ jobs:
           all_tags=$(git ls-remote --tags https://github.com/ruby/ruby.git \
             | sed -n 's|.*refs/tags/||p' | grep -v '\^{}$')
           # raw.githubusercontent.com can return 503 for longer than a few retries last.
-          recipes=$(curl -fsSL --retry 10 --retry-max-time 180 "$RECIPES_URL" | yq '.rubies | keys | .[]')
+          # A fixed delay: exponential backoff can overshoot --retry-max-time by minutes.
+          recipes=$(curl -fsSL --max-time 10 --retry 12 --retry-delay 10 --retry-max-time 120 "$RECIPES_URL" | yq '.rubies | keys | .[]')
 
           has_recipe() { grep -qxF -- "$1" <<< "$recipes"; }
           needs_bump=false
