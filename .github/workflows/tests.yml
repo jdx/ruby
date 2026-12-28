@@ -70,9 +70,9 @@ jobs:
           fi
 
   # Ruby 3.2 and 3.3 carry their own bundled gem pins, which the 3.4.1 build
-  # above does not exercise, so check them on the autobump gem PR and on any
-  # pull request that changes the build.
-  build-older:
+  # above does not exercise, and Ruby 4 adds ZJIT, so check them on the
+  # autobump gem PR and on any pull request that changes the build.
+  build-series:
     needs: [syntax, changes]
     if: >-
       github.event_name == 'pull_request' &&
@@ -80,7 +80,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: ["3.2.9", "3.3.14"]
+        version: ["3.2.9", "3.3.14", "4.1.0"]
     uses: ./.github/workflows/build.yml
     with:
       version: ${{ matrix.version }}
@@ -90,7 +90,7 @@ jobs:
       - syntax
       - build
       - changes
-      - build-older
+      - build-series
     runs-on: ubuntu-latest
     timeout-minutes: 1
     if: always()

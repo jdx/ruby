@@ -61,6 +61,14 @@ end
 duplicates = duplicate_ruby_versions
 assert duplicates.empty?, "recipes/rubies.yml: duplicate versions #{duplicates.join(", ")}"
 
+series_defaults = series.fetch("defaults")
+series.fetch("series").each do |name, overrides|
+  recipe = series_defaults.merge(overrides || {})
+  assert recipe["rust_toolchain"].is_a?(String) && recipe["rust_toolchain"].match?(/\A\d+\.\d+(?:\.\d+)?\z/),
+         "recipes/series.yml: #{name} rust_toolchain must be a quoted Rust version"
+  assert [true, false].include?(recipe["zjit"]), "recipes/series.yml: #{name} zjit must be true or false"
+end
+
 series_keys = Set.new(series.fetch("series").keys)
 rubies.fetch("rubies").each do |version, recipe|
   assert recipe.is_a?(Hash), "recipes/rubies.yml: #{version} must be a map"

@@ -50,8 +50,8 @@ class PortableRubyPackage
     parser = OptionParser.new do |opts|
       opts.banner = "Usage: bin/package VERSION --target TARGET --yjit|--no-yjit [--output DIR]"
       opts.on("--target TARGET", "Target: macos, x86_64_linux, arm64_linux") { |value| options[:target] = value }
-      opts.on("--yjit", "Build Ruby with YJIT") { options[:yjit] = true }
-      opts.on("--no-yjit", "Build Ruby without YJIT") { options[:yjit] = false }
+      opts.on("--yjit", "Build Ruby with YJIT, and ZJIT where the series has it") { options[:yjit] = true }
+      opts.on("--no-yjit", "Build Ruby without YJIT or ZJIT") { options[:yjit] = false }
       opts.on("--output DIR", "Artifact output directory") { |value| options[:output] = value }
       opts.on("--skip-tests", "Build and package without running runtime tests") { options[:skip_tests] = true }
       opts.on("-h", "--help", "Show help") do
@@ -318,7 +318,7 @@ class PortableRubyPackage
   def ensure_rust!
     env_home = ENV["JDX_RUBY_RUSTUP_HOME"]
     ENV["RUSTUP_HOME"] = env_home if env_home && !env_home.empty?
-    ENV["RUSTUP_TOOLCHAIN"] ||= "1.58"
+    ENV["RUSTUP_TOOLCHAIN"] ||= @series.fetch("rust_toolchain")
     if find_executable("rustup")
       run "rustup", "install", ENV.fetch("RUSTUP_TOOLCHAIN"), "--profile", "minimal"
     elsif !find_executable("rustc")
@@ -359,7 +359,11 @@ class PortableRubyPackage
       args << "--with-baseruby=#{RbConfig.ruby}"
     end
 
-    args << "--enable-yjit" if yjit
+    if yjit
+      args << "--enable-yjit"
+      # Without the flag, configure leaves ZJIT out when rustc is too old for it.
+      args << "--enable-zjit" if @series["zjit"]
+    end
     args << "--enable-libedit=#{dep_prefix("libedit")}" if @series["use_libedit"]
 
     args << "--with-libffi-dir=#{dep_prefix("libffi")}"
@@ -689,6 +693,7 @@ class PortableRubyPackage
     check_binstub_markers!(test_root)
     assert_equal(version.split("-").first, capture(ruby, "-e", "print RUBY_VERSION", env: env).strip) unless version.include?("preview")
     assert_equal(ruby, capture(ruby, "-e", "print RbConfig.ruby", env: env).strip)
+    check_jits!(ruby, env) if yjit
     assert_equal("3632233996", capture(ruby, "-rzlib", "-e", "print Zlib.crc32('test')", env: env).strip)
     readline_breaks = capture(ruby, "-rreadline", "-e", "print Readline.basic_word_break_characters", env: env)
     if @series["use_libedit"]
@@ -714,6 +719,19 @@ class PortableRubyPackage
     run gem, "install", "ruby-lsp", env: env
     check_no_homebrew_paths!(test_root, ruby, env)
     check_abi!(test_root) if linux?
+  end
+
+  # Ruby only warns when asked for a JIT it was built without, and exits 0.
+  def check_jits!(ruby, env)
+    jits = ["yjit"]
+    jits << "zjit" if @series["zjit"]
+    jits.each do |jit|
+      script = "def add(a, b) = a + b; sum = 0; 100_000.times { |i| sum = add(sum, i) }; print sum, ' ', RUBY_DESCRIPTION"
+      output = capture(ruby, "--#{jit}", "-e", script, env: env)
+      unless output.start_with?("4999950000 ") && output.include?("+#{jit.upcase}")
+        raise PackageError, "--#{jit} does not work: #{output}"
+      end
+    end
   end
 
   def install_default_native_gem(ruby, gem_name, env)
