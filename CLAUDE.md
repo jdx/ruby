@@ -23,7 +23,7 @@ bin/package 3.4.9 --target x86_64_linux --no-yjit --output rubies
 
 Builds need a baseruby of Ruby 3.0.0 or newer; set `JDX_RUBY_BASERUBY` when the shell default is older. Ruby 3.2.x builds require `JDX_RUBY_BASERUBY` to point to an existing Ruby executable with the same version.
 
-YJIT builds require `rustup` or `rustc` in `PATH`. Set `JDX_RUBY_RUSTUP_HOME` to isolate rustup state when desired.
+`--yjit` also builds ZJIT for Ruby 4.0 and newer (`zjit` and `rust_toolchain` in `recipes/series.yml`). These builds require `rustup` or `rustc` in `PATH`. Set `JDX_RUBY_RUSTUP_HOME` to isolate rustup state when desired.
 
 ## Architecture
 
@@ -31,7 +31,7 @@ YJIT builds require `rustup` or `rustc` in `PATH`. Set `JDX_RUBY_RUSTUP_HOME` to
 
 - `recipes/rubies.yml`: Ruby source URL, SHA256, series, and prerelease version metadata.
 - `recipes/dependencies.yml`: portable dependency source URL and SHA256 metadata.
-- `recipes/series.yml`: per-series behavior such as libedit, bundled gems, and baseruby requirements.
+- `recipes/series.yml`: per-series behavior such as libedit, bundled gems, baseruby requirements, the Rust toolchain, and ZJIT.
 - `recipes/targets.yml`: release targets, artifact platform names, and pinned manylinux2014 containers.
 
 ### Commands

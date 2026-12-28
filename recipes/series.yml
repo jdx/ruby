@@ -12,10 +12,15 @@ defaults:
       sha256: edb8a9b07cec3f0ae9471035a2ec9309abddaa2cbe68d65bf6f2a9701bce4676
   requires_matching_baseruby: false
   use_libedit: false
+  # Builds YJIT and ZJIT. ZJIT needs 1.85 or newer.
+  rust_toolchain: "1.101"
+  # Ruby 4.0 and newer have ZJIT.
+  zjit: true
 series:
   "3.2":
     requires_matching_baseruby: true
     use_libedit: true
+    zjit: false
     bundled_gems:
       msgpack:
         version: 1.8.8
@@ -26,6 +31,7 @@ series:
         url: https://rubygems.org/downloads/bootsnap-1.27.1.gem
         sha256: edb8a9b07cec3f0ae9471035a2ec9309abddaa2cbe68d65bf6f2a9701bce4676
   "3.3":
+    zjit: false
     bundled_gems:
       msgpack:
         version: 1.8.8
@@ -35,7 +41,9 @@ series:
         version: 1.27.1
         url: https://rubygems.org/downloads/bootsnap-1.27.1.gem
         sha256: edb8a9b07cec3f0ae9471035a2ec9309abddaa2cbe68d65bf6f2a9701bce4676
-  "3.4": {}
-  "3.5": {}
+  "3.4":
+    zjit: false
+  "3.5":
+    zjit: false
   "4.0": {}
   "4.1": {}

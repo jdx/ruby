@@ -31,7 +31,7 @@ bin/package 3.4.9 --target macos --yjit --output rubies
 bin/package 3.4.9 --target x86_64_linux --no-yjit --output rubies
 ```
 
-Linux release builds are expected to run in the pinned manylinux2014 containers from `recipes/targets.yml`. Builds need a baseruby of Ruby 3.0.0 or newer; set `JDX_RUBY_BASERUBY` when your shell default is older. Ruby 3.2 builds require `JDX_RUBY_BASERUBY` to match the exact version being built. YJIT builds use rustup/rustc from `PATH`, with optional `JDX_RUBY_RUSTUP_HOME`.
+Linux release builds are expected to run in the pinned manylinux2014 containers from `recipes/targets.yml`. Builds need a baseruby of Ruby 3.0.0 or newer; set `JDX_RUBY_BASERUBY` when your shell default is older. Ruby 3.2 builds require `JDX_RUBY_BASERUBY` to match the exact version being built. `--yjit` builds include ZJIT for Ruby 4.0 and newer, and use rustup/rustc from `PATH`, with optional `JDX_RUBY_RUSTUP_HOME`.
 
 ## SSL certificates
 
