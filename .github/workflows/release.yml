@@ -321,28 +321,15 @@ jobs:
 
   notify:
     needs: [build, combine-hashes, create-release, provenance, upload-assets, publish-release]
+    # Also when a job ran into its time limit, but not when the run is stopped by hand.
+    if: ${{ !cancelled() && needs.publish-release.result != 'success' }}
     runs-on: ubuntu-latest
-    if: always()
+    timeout-minutes: 5
+    permissions:
+      id-token: write # facteur checks this token, so no key is stored here
     steps:
-      - name: Send email via Resend
-        env:
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          VERSION: ${{ inputs.version }}
-        run: |
-          REVISION_TAG="${{ needs.create-release.outputs.revision_tag }}"
-          if [[ "${{ needs.publish-release.result }}" == "success" ]]; then
-            subject="✅ Ruby ${VERSION} released successfully (${REVISION_TAG})"
-            body="<p>Ruby ${VERSION} has been released successfully (build ${REVISION_TAG}).</p><p><a href='https://github.com/${{ github.repository }}/releases/tag/${VERSION}'>View Release</a> | <a href='https://github.com/${{ github.repository }}/releases/tag/${REVISION_TAG}'>View Revision</a></p>"
-          else
-            subject="❌ Ruby ${VERSION} release failed"
-            body="<p>Ruby ${VERSION} release failed.</p><p><a href='https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}'>View Workflow Run</a></p>"
-          fi
-          curl -X POST 'https://api.resend.com/emails' \
-            -H "Authorization: Bearer ${RESEND_API_KEY}" \
-            -H 'Content-Type: application/json' \
-            -d "{
-              \"from\": \"Ruby Releases <ruby@en.dev>\",
-              \"to\": [\"${{ secrets.NOTIFY_EMAIL }}\"],
-              \"subject\": \"${subject}\",
-              \"html\": \"${body}\"
-            }"
+      - uses: jdx/facteur@6cbb0c98d47b37dadaec6b1f915166826578d9b4
+        with:
+          url: https://facteur.jdx.dev
+          title: "❌ Ruby ${{ inputs.version }} release failed"
+          text: Ruby ${{ inputs.version }} was not released.
