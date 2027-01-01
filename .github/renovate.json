@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>jdx/renovate-config", "helpers:pinGitHubActionDigests"],
+  "extends": ["github>jdx/renovate-config"],
   "packageRules": [
     {
       "description": "Keep SLSA reusable workflow on tag refs",
