@@ -21,7 +21,7 @@ on:
     - cron: "47 4 * * 1"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: autobump
@@ -100,7 +100,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          token: ${{ secrets.RELEASE_TOKEN }}
+          ref: main
+          persist-credentials: false
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: .ruby-version
@@ -205,13 +206,33 @@ jobs:
             fi
           done
 
-      - name: Push changes
+      - name: Open a pull request for new Ruby recipes
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
-          if git log --oneline "origin/${GITHUB_REF_NAME}..HEAD" | grep -q .; then
-            git push
-          else
-            echo "No recipe changes to push"
+          set -euo pipefail
+          if git diff --quiet origin/main HEAD -- recipes; then
+            echo "No recipe changes"
+            exit 0
           fi
+          branch="autobump/rubies-$(git rev-parse HEAD:recipes/rubies.yml)"
+          # A retry may find the branch already pushed, with or without a PR.
+          existing=$(gh pr list --base main --head "$branch" --state open --json url --jq '.[0].url')
+          if [[ -n "$existing" ]]; then
+            echo "$existing"
+            exit 0
+          fi
+          remote=$(git ls-remote origin "refs/heads/$branch")
+          if [[ -n "$remote" ]]; then
+            git fetch origin "refs/heads/$branch"
+            git diff --exit-code HEAD FETCH_HEAD
+          else
+            # Use the release token so the pull request triggers CI.
+            git -c credential.helper='!gh auth git-credential' push origin "HEAD:refs/heads/$branch"
+          fi
+          gh pr create --base main --head "$branch" \
+            --title "chore(recipes): add new Ruby versions" \
+            --body "Check the new recipes in CI. Merging this pull request starts the release workflow for the new versions."
 
   bundled-gems:
     # Not on the hourly schedule or the release watcher's dispatches (watcher/):
