@@ -313,7 +313,7 @@ jobs:
       pull-requests: read
       issues: write
       discussions: write
-    uses: jdx/workflows/.github/workflows/comment-release-fixes.yml@bbae02877049ac73d093114f474f6889616a3a7c # v1.6.0
+    uses: jdx/workflows/.github/workflows/comment-release-fixes.yml@74bd01f69ec83a67b1c2b29c2c788bce276bec87 # v1.7.0
     with:
       tag: ${{ needs.create-release.outputs.revision_tag }}
       tag_pattern: '^[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$'
