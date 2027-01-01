@@ -218,7 +218,7 @@ jobs:
           fi
           branch="autobump/rubies-$(git rev-parse HEAD:recipes/rubies.yml)"
           # A retry may find the branch already pushed, with or without a PR.
-          existing=$(gh pr list --base main --head "$branch" --state open --json url --jq '.[0].url')
+          existing=$(gh pr list --base main --head "$branch" --state open --json url --jq '.[].url')
           if [[ -n "$existing" ]]; then
             echo "$existing"
             exit 0
