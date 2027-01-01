@@ -101,6 +101,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
+          fetch-depth: 0
           persist-credentials: false
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
@@ -225,7 +226,9 @@ jobs:
           remote=$(git ls-remote origin "refs/heads/$branch")
           if [[ -n "$remote" ]]; then
             git fetch origin "refs/heads/$branch"
-            git diff --exit-code HEAD FETCH_HEAD
+            # Compare the proposed merge so unrelated changes on main are harmless.
+            merged=$(git merge-tree --write-tree origin/main FETCH_HEAD)
+            git diff --exit-code HEAD "$merged"
           else
             # Use the release token so the pull request triggers CI.
             git -c credential.helper='!gh auth git-credential' push origin "HEAD:refs/heads/$branch"

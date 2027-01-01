@@ -38,22 +38,12 @@ jobs:
           ruby -c libexec/update_ruby_recipe.rb
           ruby -c libexec/update_bundled_gems.rb
 
-  build:
-    needs: syntax
-    if: github.event_name == 'pull_request'
-    uses: ./.github/workflows/build.yml
-    with:
-      version: 3.4.1
-
-  # Whether a pull request changes how Ruby is built, which the 3.4.1 build
-  # alone does not cover: 3.2 needs a baseruby of the same version, built from
-  # source on both macOS and Linux.
   changes:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      build: ${{ steps.diff.outputs.build }}
+      versions: ${{ steps.diff.outputs.versions }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,38 +53,44 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          if git diff --quiet "$BASE_SHA" HEAD -- .github/workflows/build.yml libexec/package.rb recipes/dependencies.yml recipes/series.yml recipes/targets.yml .ruby-version; then
-            echo "build=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "build=true" >> "$GITHUB_OUTPUT"
-          fi
+          set -euo pipefail
+          git show "$BASE_SHA:recipes/rubies.yml" > "$RUNNER_TEMP/base.yml"
+          before=$(yq -o=json '.rubies | keys' "$RUNNER_TEMP/base.yml")
+          after=$(yq -o=json '.rubies | keys' recipes/rubies.yml)
 
-  # Ruby 3.2 and 3.3 carry their own bundled gem pins, which the 3.4.1 build
-  # above does not exercise, and Ruby 4 adds ZJIT, so check them on the
-  # autobump gem PR and on any pull request that changes the build.
-  build-series:
+          # Always smoke-test 3.4.1. Exercise the other gem pins and ZJIT on
+          # autobumps and build changes, and build every newly added version.
+          smoke='["3.4.1"]'
+          if [[ "$GITHUB_HEAD_REF" == autobump/* ]] ||
+             ! git diff --quiet "$BASE_SHA" HEAD -- .github/workflows/build.yml libexec/package.rb recipes/dependencies.yml recipes/series.yml recipes/targets.yml .ruby-version; then
+            smoke='["3.4.1","3.2.9","3.3.14","4.1.0"]'
+          fi
+          versions=$(jq -cn --argjson smoke "$smoke" --argjson before "$before" --argjson after "$after" '
+            ($smoke + ($after - $before) | unique)
+            | if all(.[]; test("^[0-9]+[.][0-9]+[.][0-9]+(-(preview|rc)[0-9]+)?\\z"))
+              then . else error("Invalid Ruby version") end')
+          echo "versions=$versions" >> "$GITHUB_OUTPUT"
+
+  build:
     needs: [syntax, changes]
-    if: >-
-      github.event_name == 'pull_request' &&
-      (startsWith(github.head_ref, 'autobump/') || needs.changes.outputs.build == 'true')
+    if: github.event_name == 'pull_request'
     strategy:
       fail-fast: false
       matrix:
-        version: ["3.2.9", "3.3.14", "4.1.0"]
+        version: ${{ fromJSON(needs.changes.outputs.versions) }}
     uses: ./.github/workflows/build.yml
     with:
       version: ${{ matrix.version }}
 
   final:
-    needs:
-      - syntax
-      - build
-      - changes
-      - build-series
+    needs: [syntax, changes, build]
     runs-on: ubuntu-latest
     timeout-minutes: 1
     if: always()
     steps:
       - name: Check CI job results
-        if: cancelled() || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        if: >-
+          cancelled() || needs.syntax.result != 'success' ||
+          (github.event_name == 'pull_request' &&
+           (needs.changes.result != 'success' || needs.build.result != 'success'))
         run: exit 1
