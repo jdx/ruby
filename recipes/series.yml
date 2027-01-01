@@ -7,9 +7,9 @@ defaults:
       url: https://rubygems.org/downloads/msgpack-1.8.8.gem
       sha256: c7eab4ba08d2b272bf1d8bf1c2f9342b90d8e7a230efd2bf66389052f123320e
     bootsnap:
-      version: 1.27.1
-      url: https://rubygems.org/downloads/bootsnap-1.27.1.gem
-      sha256: edb8a9b07cec3f0ae9471035a2ec9309abddaa2cbe68d65bf6f2a9701bce4676
+      version: 1.27.2
+      url: https://rubygems.org/downloads/bootsnap-1.27.2.gem
+      sha256: 2a810eba5829b6ed30deb0719df69c0cad17f2a46692c95a7c24bd0ca7a629ca
   requires_matching_baseruby: false
   use_libedit: false
   # Builds YJIT and ZJIT. ZJIT needs 1.85 or newer.
@@ -27,9 +27,9 @@ series:
         url: https://rubygems.org/downloads/msgpack-1.8.8.gem
         sha256: c7eab4ba08d2b272bf1d8bf1c2f9342b90d8e7a230efd2bf66389052f123320e
       bootsnap:
-        version: 1.27.1
-        url: https://rubygems.org/downloads/bootsnap-1.27.1.gem
-        sha256: edb8a9b07cec3f0ae9471035a2ec9309abddaa2cbe68d65bf6f2a9701bce4676
+        version: 1.27.2
+        url: https://rubygems.org/downloads/bootsnap-1.27.2.gem
+        sha256: 2a810eba5829b6ed30deb0719df69c0cad17f2a46692c95a7c24bd0ca7a629ca
   "3.3":
     zjit: false
     bundled_gems:
@@ -38,9 +38,9 @@ series:
         url: https://rubygems.org/downloads/msgpack-1.8.8.gem
         sha256: c7eab4ba08d2b272bf1d8bf1c2f9342b90d8e7a230efd2bf66389052f123320e
       bootsnap:
-        version: 1.27.1
-        url: https://rubygems.org/downloads/bootsnap-1.27.1.gem
-        sha256: edb8a9b07cec3f0ae9471035a2ec9309abddaa2cbe68d65bf6f2a9701bce4676
+        version: 1.27.2
+        url: https://rubygems.org/downloads/bootsnap-1.27.2.gem
+        sha256: 2a810eba5829b6ed30deb0719df69c0cad17f2a46692c95a7c24bd0ca7a629ca
   "3.4":
     zjit: false
   "3.5":
