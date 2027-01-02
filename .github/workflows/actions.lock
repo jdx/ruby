@@ -13,7 +13,7 @@ workflows:
         - 'ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e'
     '.github/workflows/comment-release-fixes.yml': []
     '.github/workflows/dependency-updates.yml':
-        - 'jdx/mise-action@07c5325d915d50684e8c22864376431935456163'
+        - 'jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f'
         - 'jdx/octroi@ff3c001d449283c2187fe657694486b99e0c840e'
     '.github/workflows/link-discussions.yml': []
     '.github/workflows/release-new.yml':
@@ -65,9 +65,9 @@ dependencies:
         commit: 'sha1-b3fba6c0438d6b73908147e62312d0504a9e4249'
         owner_id: 216188
         repo_id: 1518666504
-    'jdx/mise-action@07c5325d915d50684e8c22864376431935456163':
-        ref: 'fix/upgrade-oidc'
-        commit: 'sha1-07c5325d915d50684e8c22864376431935456163'
+    'jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f':
+        ref: 'v5.9.1'
+        commit: 'sha1-bc30249b41c81d3b2b854c6d75811b645312ae9f'
         owner_id: 216188
         repo_id: 738284564
         uses:
