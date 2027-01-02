@@ -12,6 +12,9 @@ workflows:
         - 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9'
         - 'ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e'
     '.github/workflows/comment-release-fixes.yml': []
+    '.github/workflows/dependency-updates.yml':
+        - 'jdx/mise-action@v5.9.0'
+        - 'jdx/octroi@v0.1.1'
     '.github/workflows/link-discussions.yml': []
     '.github/workflows/release-new.yml':
         - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
@@ -42,6 +45,11 @@ dependencies:
         commit: 'sha1-3d3c42e5aac5ba805825da76410c181273ba90b1'
         owner_id: 44036562
         repo_id: 197814629
+    'actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e':
+        ref: 'v3.5.0'
+        commit: 'sha1-acaece7d8da19e4b5d04e168913c70a76932682e'
+        owner_id: 44036562
+        repo_id: 642580244
     'actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333':
         ref: 'v8.0.2'
         commit: 'sha1-9000827ccba6bdab643e8b6fd33ac0654aef8333'
@@ -57,6 +65,19 @@ dependencies:
         commit: 'sha1-b3fba6c0438d6b73908147e62312d0504a9e4249'
         owner_id: 216188
         repo_id: 1518666504
+    'jdx/mise-action@v5.9.0':
+        ref: 'v5.9.0'
+        commit: 'sha1-186c1e6956aee58542de6e7351b962c1cfdb5f59'
+        owner_id: 216188
+        repo_id: 738284564
+        uses:
+            - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
+            - 'actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e'
+    'jdx/octroi@v0.1.1':
+        ref: 'v0.1.1'
+        commit: 'sha1-ff3c001d449283c2187fe657694486b99e0c840e'
+        owner_id: 216188
+        repo_id: 1518667104
     'ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e':
         ref: 'v1.351.0'
         commit: 'sha1-c04864c8440636611d91260c6d4f607989d5d39e'
